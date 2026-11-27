@@ -874,6 +874,14 @@ onHostMessage((message) => {
 // Widget fields do not receive CodeMirror keymaps. Capture Save at the document
 // boundary so their validated draft enters the same ordered host-save path.
 document.addEventListener('keydown', event => {
+	// A noneditable note otherwise inherits the browser's Space-to-page-scroll.
+	// Preserve Space activation on controls and text entry in the Find panel.
+	if (!editingAllowed && event.key === ' ' && !event.metaKey && !event.ctrlKey && !event.altKey
+		&& !event.isComposing && event.target instanceof Element
+		&& !event.target.closest('button, input, textarea, select, a[href], summary, [role="button"], [role="slider"], [contenteditable="true"]')) {
+		event.preventDefault();
+		shineLockedToggle();
+	}
 	if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && !event.altKey && !event.shiftKey) {
 		event.preventDefault(); event.stopPropagation();
 		pendingSave = true;

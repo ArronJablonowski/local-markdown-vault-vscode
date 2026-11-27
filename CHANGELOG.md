@@ -1,5 +1,7 @@
 # Changelog
 
+- Prevent Space and Shift+Space from scrolling locked notes unexpectedly while preserving keyboard activation of controls and search-field input.
+
 - Preserve a column's original resize limits through cell edits, sorting, and row insertion. Keep reverse resizing and accessible bounds consistent when table widgets rebuild, without changing Markdown content or retaining deleted widgets.
 
 - Restore Markdown Live Preview after VS Code recreates a webview instead of leaving it blank. Distinguish replacement contexts from duplicate startup messages, settle pending drafts before reinitializing, bound startup retries, and attach host handlers before loading the renderer. Add large-file Preview and reload/save-recovery regressions.

@@ -29,6 +29,27 @@ async function clipboard(target: Locator, type: 'copy' | 'cut' | 'paste', text =
 
 test.beforeEach(({ page }) => page.on('pageerror', error => { throw error; }));
 
+test('Space and Shift+Space do not page-scroll a locked note', async ({ page }) => {
+	const text = Array.from({ length: 150 }, (_, n) => `Paragraph ${n}: retained content.`).join('\n\n');
+	await mountEditor(page, text, { editingMode: 'locked' });
+	await page.locator('.cm-content').focus();
+	const scroller = page.locator('.cm-scroller');
+	await scroller.evaluate(el => { el.scrollTop = 1200; });
+	await page.waitForTimeout(300); // Let virtualized line measurements settle before comparing scroll offsets.
+	const top = await scroller.evaluate(el => el.scrollTop);
+	for (const key of ['Space', 'Shift+Space', 'Space']) {
+		await page.keyboard.press(key);
+		await page.waitForTimeout(250);
+		expect(await scroller.evaluate(el => el.scrollTop)).toBe(top);
+	}
+	expect(await source(page)).toBe(text);
+	expect(await mutations(page)).toEqual([]);
+	const toggle = page.locator('.mlp-editing-mode-toggle');
+	await toggle.focus();
+	await page.keyboard.press('Space');
+	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('locked note rejects keyboard mutation and history commands but retains selection and copy', async ({ page }) => {
 	await mountEditor(page, doc, { editingMode: 'locked' });
 	await page.locator('.cm-content').focus();
