@@ -34,7 +34,7 @@ import { frontmatterExpanded } from './frontmatterDisclosure';
 import { yamlCodeDefaults } from './yamlDefaults';
 import { setYamlDefault } from './yamlSettings';
 import { noteRevealed, protectRenderedBlockFromCaret } from './cmUtils';
-import { headingSpaceInputHandler } from './headingSpacePlugin';
+import { headingSpaceInputHandler, listMarkerSpaceInputHandler } from './headingSpacePlugin';
 import { backtickInputHandler } from './backtickPairPlugin';
 import { toggleEmphasisCommand } from './emphasisShortcuts';
 import { createImagePasteHandler, flushPendingImagePastes, type ImagePasteRejection } from './imagePasteHandler';
@@ -360,6 +360,7 @@ function createExtensions(): Extension[] {
 		markdownSupport.language.data.of({ closeBrackets: { brackets: ['(', '[', '{', "'", '"', '*', '_'] } }),
 		closeBrackets(),
 		headingSpaceInputHandler,
+		listMarkerSpaceInputHandler,
 		backtickInputHandler,
 		typingIntegrity,
 		calloutState,

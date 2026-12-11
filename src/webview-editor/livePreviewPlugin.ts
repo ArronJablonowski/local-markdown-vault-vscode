@@ -261,9 +261,20 @@ const BULLET_GLYPHS = ['•', '◦', '▪'] as const;
 export function bulletListDepth(node: SyntaxNode): number {
 	let depth = 0;
 	for (let ancestor: SyntaxNode | null = node; ancestor; ancestor = ancestor.parent) {
-		if (ancestor.name === 'BulletList') depth++;
+		if (ancestor.name === 'BulletList' || ancestor.name === 'OrderedList') depth++;
 	}
 	return Math.max(1, depth);
+}
+
+class OrderedMarkerWidget extends WidgetType {
+	constructor(private readonly label: string) { super(); }
+	eq(other: OrderedMarkerWidget): boolean { return this.label === other.label; }
+	toDOM(): HTMLElement {
+		const span = document.createElement('span');
+		span.className = 'mlp-list-mark mlp-ordered-marker';
+		span.textContent = this.label;
+		return span;
+	}
 }
 
 class BulletWidget extends WidgetType {
@@ -2199,6 +2210,7 @@ function buildDecorations(view: EditorView): DecorationSet {
 	const decorations: Range<Decoration>[] = [];
 	const seenReplace = new Set<string>();
 	const seenCodeControls = new Set<number>();
+	const orderedLabels = new Map<number, Map<number, string>>();
 	const seenLine = new Map<number, string>();
 	const mathBlockLines = new Set<number>();
 	for (const range of renderableMathRanges(state)) if (range.display) {
@@ -2557,8 +2569,27 @@ function buildDecorations(view: EditorView): DecorationSet {
 								decorations.push(Decoration.mark({ class: 'mlp-list-mark' }).range(node.from, node.to));
 							}
 						} else {
-							// Ordered marker ("1.", "2)") — keep the number, just tint it.
-							decorations.push(Decoration.mark({ class: 'mlp-list-mark' }).range(node.from, node.to));
+							const list = node.node.parent?.parent;
+							if (!touchesMarker && list?.name === 'OrderedList') {
+								let labels = orderedLabels.get(list.from);
+								if (!labels) {
+									labels = new Map();
+									let number: number | undefined;
+									// CommonMark numbers siblings from the first item, including
+									// repeated source markers and gaps left after deletion.
+									for (let item = list.firstChild; item; item = item.nextSibling) {
+										if (item.from > view.visibleRanges[view.visibleRanges.length - 1].to) break;
+										const mark = item.getChild('ListMark');
+										if (!mark) continue;
+										const raw = state.sliceDoc(mark.from, mark.to);
+										number ??= Number.parseInt(raw, 10);
+										if (mark.to >= view.visibleRanges[0].from) labels.set(mark.from, `${number}${raw.slice(-1)}`);
+										number++;
+									}
+									orderedLabels.set(list.from, labels);
+								}
+								pushReplace(node.from, node.to, Decoration.replace({ widget: new OrderedMarkerWidget(labels.get(node.from) ?? markText) }));
+							} else decorations.push(Decoration.mark({ class: 'mlp-list-mark' }).range(node.from, node.to));
 						}
 						return;
 					}

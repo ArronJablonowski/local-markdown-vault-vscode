@@ -450,6 +450,29 @@ suite('Installed VSIX clean-profile smoke', () => {
 			await vscode.workspace.fs.delete(uri, { useTrash: false });
 		}
 	});
+	vsixOnly('renders sequential numbers and saves typed asterisk bullets in callouts', async () => {
+		const root = vscode.workspace.workspaceFolders?.[0]?.uri; assert.ok(root);
+		const uri = vscode.Uri.joinPath(root, 'Mixed list numbering QA.md');
+		const source = '# Mixed list numbering QA\n\n1. Alpha\n1. Bravo\n9. Charlie\n\n> [!note]+ Meeting\n>\n>\n\nOutside';
+		await vscode.workspace.fs.writeFile(uri, Buffer.from(source));
+		try {
+			await vscode.commands.executeCommand('vscode.openWith', uri, 'mdLivePreview.editor');
+			const frame = await connectToLivePreviewFrame('Mixed list numbering QA');
+			await frame.locator('.cm-line').filter({ hasText: 'Outside' }).click();
+			await waitFor(async () => JSON.stringify(await frame.locator('.mlp-ordered-marker').allTextContents()) === JSON.stringify(['1.', '2.', '3.']), 'ordered source markers were not numbered sequentially');
+			assert.strictEqual(Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8'), source, 'rendering changed source markers');
+			const position = source.indexOf('>\n\nOutside') + 1;
+			await frame.locator('.cm-content').evaluate((el: any, anchor) => { const view = el.cmTile.root.view; view.dispatch({ selection: { anchor } }); view.focus(); }, position);
+			await frame.page().keyboard.type(' * First');
+			await frame.page().keyboard.press('Enter');
+			await frame.page().keyboard.type('Second');
+			const expected = source.slice(0, position) + ' * First\n> * Second' + source.slice(position);
+			await waitFor(async () => Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8') === expected, 'typed callout bullets did not save exactly');
+		} finally {
+			await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+			await vscode.workspace.fs.delete(uri, { useTrash: false });
+		}
+	});
 	vsixOnly('saves selected callout list indentation without moving quote markers', async () => {
 		const root = vscode.workspace.workspaceFolders?.[0]?.uri; assert.ok(root);
 		const uri = vscode.Uri.joinPath(root, 'List indentation QA.md');

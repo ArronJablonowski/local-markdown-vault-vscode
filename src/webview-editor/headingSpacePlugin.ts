@@ -6,6 +6,26 @@ const ATX_MARK_RE = /^#{2,6}$/;
 const MAX_CONTEXT_PARSE_MS = 20;
 const MAX_FRONTMATTER_SCAN_CHARACTERS = 64 * 1024;
 
+/** Turn an empty auto-paired asterisk into a bullet when Space follows it. */
+export const listMarkerSpaceInputHandler = Prec.high(
+	EditorView.inputHandler.of((view, from, to, text) => {
+		const { state } = view;
+		if (text !== ' ' || from !== to || state.readOnly || view.composing || view.compositionStarted
+			|| state.selection.ranges.length !== 1 || !state.selection.main.empty) return false;
+		const line = state.doc.lineAt(from);
+		if (line.to !== from + 1 || state.sliceDoc(from, line.to) !== '*'
+			|| !/^(?:[ \t]*>[ \t]?)*[ \t]*\*$/.test(state.sliceDoc(line.from, from))
+			|| mayBeFrontmatter(state, from)) return false;
+		const tree = ensureSyntaxTree(state, from, MAX_CONTEXT_PARSE_MS);
+		if (!tree) return false;
+		for (let node = tree.resolveInner(from, -1); node; node = node.parent!) {
+			if (/Code|HTML|Comment|ProcessingInstruction/.test(node.name)) return false;
+		}
+		view.dispatch({ changes: { from, to: from + 1, insert: ' ' }, selection: { anchor: from + 1 }, userEvent: 'input.type' });
+		return true;
+	}),
+);
+
 function mayBeFrontmatter(state: EditorState, position: number): boolean {
 	if (!/^---\r?\n/.test(state.sliceDoc(0, Math.min(5, state.doc.length)))) return false;
 	// Frontmatter has no Markdown syntax-tree node. An unfinished or oversized

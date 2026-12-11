@@ -1,5 +1,7 @@
 # Changelog
 
+- Display ordered-list siblings sequentially after insertions and deletions, retaining original Markdown source. Count numbered list parents when choosing nested bullet shapes, and prevent an extra asterisk when typing a `*` bullet inside a callout.
+
 - Prevent Space and Shift+Space from scrolling locked notes unexpectedly while preserving keyboard activation of controls and search-field input.
 
 - Preserve a column's original resize limits through cell edits, sorting, and row insertion. Keep reverse resizing and accessible bounds consistent when table widgets rebuild, without changing Markdown content or retaining deleted widgets.

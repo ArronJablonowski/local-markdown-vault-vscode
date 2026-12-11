@@ -3,7 +3,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { markdown } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
-import { headingSpaceInputHandler } from './headingSpacePlugin';
+import { headingSpaceInputHandler, listMarkerSpaceInputHandler } from './headingSpacePlugin';
 
 vi.mock('@codemirror/language', async importOriginal => ({
 	...await importOriginal<typeof import('@codemirror/language')>(),
@@ -12,7 +12,7 @@ vi.mock('@codemirror/language', async importOriginal => ({
 const { ensureSyntaxTree: importActualEnsure } = await vi.importActual<typeof import('@codemirror/language')>('@codemirror/language');
 
 function type(initial: string, text: string, cursor = initial.length): string {
-	let state = EditorState.create({ doc: initial, selection: { anchor: cursor }, extensions: [markdown(), headingSpaceInputHandler] });
+	let state = EditorState.create({ doc: initial, selection: { anchor: cursor }, extensions: [markdown(), headingSpaceInputHandler, listMarkerSpaceInputHandler] });
 	const editor = {
 		get state() { return state; },
 		dispatch(spec: Parameters<EditorState['update']>[0]) { state = state.update(spec).state; },
@@ -26,6 +26,19 @@ function type(initial: string, text: string, cursor = initial.length): string {
 }
 
 afterEach(() => vi.clearAllMocks());
+
+describe('asterisk list marker spacing', () => {
+	it.each(['', '> ', '> > ', '>  '])('removes an empty paired closer for prefix %j', prefix => {
+		expect(type(prefix + '**', ' Item', prefix.length + 1)).toBe(prefix + '* Item');
+	});
+	it.each(['```md\n> **\n```', '>     **', '---\ntext: example\n> **\n---', '<!--\n> **\n-->'])('preserves literal contexts %j', doc => {
+		const cursor = doc.indexOf('**') + 1;
+		expect(type(doc, ' ', cursor)).toBe(doc.slice(0, cursor) + ' ' + doc.slice(cursor));
+	});
+	it('preserves an existing closing emphasis marker around content', () => {
+		expect(type('> *kept*', ' ', 3)).toBe('> * kept*');
+	});
+});
 
 describe('heading spacing respects literal source', () => {
 	it.each(['#meeting', '#Project/active', '#\u65e5\u672c\u8a9e', '#123'])('preserves a line-start tag or literal hash: %s', text => {
