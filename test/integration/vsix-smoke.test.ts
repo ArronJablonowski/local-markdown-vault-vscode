@@ -67,6 +67,11 @@ const ACCESSIBILITY_SOURCE = [
 let debugBrowser: Browser | undefined;
 
 suite('Installed VSIX clean-profile smoke', () => {
+	suiteSetup(async () => {
+		// Attach before opening the first webview: Linux CDP can otherwise
+		// retain an empty frame for an already-created out-of-process guest.
+		if (mode !== 'disabled') await connectToDebugBrowser();
+	});
 	suiteTeardown(async () => {
 		await debugBrowser?.close();
 		debugBrowser = undefined;
