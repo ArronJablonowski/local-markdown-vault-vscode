@@ -86,7 +86,10 @@ const preserveFindCloseSelection = EditorState.transactionFilter.of(tr => {
 	if (deadline !== undefined && performance.now() < deadline && !tr.docChanged
 		&& !tr.effects.length && tr.annotation(Transaction.userEvent) === 'select'
 		&& tr.startState.selection.ranges.length === 1 && tr.newSelection.ranges.length === 1
-		&& !match.empty && next.empty && next.head === match.from) return [];
+		&& !match.empty && next.empty && next.head === match.from) {
+		// An explicit selection also repairs the DOM, unlike dropping the transaction.
+		return [tr, { selection: tr.startState.selection, effects: setSearchSelection.of(true), sequential: true }];
+	}
 	return tr;
 });
 
@@ -96,7 +99,7 @@ const scrollOnPanelClose = ViewPlugin.fromClass(class {
 		this.deadline = 0;
 		findCloseDeadline.delete(this.view.state);
 	};
-	private readonly inputs = ['keydown', 'pointerdown', 'beforeinput', 'compositionstart', 'focusout'] as const;
+	private readonly inputs = ['keydown', 'pointerdown', 'beforeinput', 'compositionstart'] as const;
 
 	constructor(private readonly view: EditorView) {
 		for (const event of this.inputs) view.dom.addEventListener(event, this.release, true);
@@ -105,14 +108,13 @@ const scrollOnPanelClose = ViewPlugin.fromClass(class {
 	update(update: import('@codemirror/view').ViewUpdate): void {
 		findCloseDeadline.delete(update.startState);
 		if (searchPanelOpen(update.startState) && !searchPanelOpen(update.state)
-			&& selectionIsSearchMatch(update.state) && !update.state.selection.main.empty
-			&& this.view.root.activeElement === this.view.contentDOM) {
-			this.deadline = performance.now() + 150;
+			&& selectionIsSearchMatch(update.state) && !update.state.selection.main.empty) {
+			this.deadline = performance.now() + 1000;
 			queueMicrotask(() => {
 				if (this.deadline && this.view.dom.isConnected && this.view.state === update.state)
 					this.view.dispatch({ scrollIntoView: true });
 			});
-		} else if (update.docChanged || update.selectionSet || searchPanelOpen(update.state)) {
+		} else if (update.docChanged || (update.selectionSet && !update.startState.selection.eq(update.state.selection)) || searchPanelOpen(update.state)) {
 			this.deadline = 0;
 		}
 		if (this.deadline > performance.now()) findCloseDeadline.set(update.state, this.deadline);
