@@ -52,6 +52,8 @@ try {
 	});
 	await new Promise((resolveRun, rejectRun) => {
 		const child = spawn(executable, [
+			// Match the other isolated Linux test hosts; no installed-app flags change.
+			...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu-sandbox'] : []),
 			workspace, '--disable-updates', '--disable-telemetry',
 			'--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--no-cached-data',
 			`--user-data-dir=${profile}`, `--extensions-dir=${extensions}`, `--remote-debugging-port=${port}`,

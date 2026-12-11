@@ -125,6 +125,9 @@ async function runMode(mode) {
 			files: [testFile],
 		});
 		const launchArguments = [
+			// Downloaded Linux test hosts cannot use a root-owned setuid helper.
+			// These switches apply only to disposable fixture/profile launches.
+			...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu-sandbox'] : []),
 			workspaceDir,
 			'--disable-updates',
 			'--disable-telemetry',

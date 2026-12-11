@@ -98,7 +98,7 @@ suite('native Markdown save durability', () => {
 					});
 				}, round);
 				const suffix = `round-${round.toString().padStart(2, '0')}-abcdefghijklmnopqrstuvwxyz; `;
-				await frame.page().keyboard.type(suffix, { delay: 0 });
+				await typeDeliveredKeys(frame, suffix, 0);
 				expected[index] += suffix;
 				// No save, pause, or disk wait before switching away from the editor.
 				await vscode.commands.executeCommand('vscode.openWith', notes[1 - index], 'mdLivePreview.editor', { preview: false });
@@ -144,7 +144,7 @@ suite('native Markdown save durability', () => {
 					});
 				}, round);
 				const suffix = 'The final characters must survive a closing tab.';
-				await frame.page().keyboard.type(suffix, { delay: 1 });
+				await typeDeliveredKeys(frame, suffix, 1);
 				// No renderer query, save, or delay between the last key and close.
 				await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 				await assertSaved(note, 'Close probe: ' + suffix, `close before waiting for save, round ${round}`);
@@ -527,7 +527,9 @@ suite('native Markdown save durability', () => {
 			// The list is virtualized. Its native accessibility set size reports
 			// all recovery entries, not merely the rows currently on screen.
 			const count = Number(await first.getAttribute('aria-setsize'));
-			assert.ok(Number.isInteger(count) && count > 0 && count <= 20, `unexpected public recovery count: ${count}`);
+			// The public picker can briefly include a memory-only emergency copy
+			// while its already-visible native editor finishes opening.
+			assert.ok(Number.isInteger(count) && count > 0 && count <= 40, `unexpected public recovery count: ${count}`);
 			await picker.locator('.quick-input-box input').press('Escape');
 			await picker.waitFor({ state: 'hidden' });
 			return count;
@@ -574,7 +576,7 @@ suite('native Markdown save durability', () => {
 		assert.strictEqual(fallback.isDirty, true);
 		assert.strictEqual(vscode.window.tabGroups.activeTabGroup.activeTab?.isPreview, false, 'fallback must be pinned, not replaceable preview content');
 		assert.strictEqual(await disk(note), source, 'quota fallback overwrote the original Markdown file');
-		assert.strictEqual(await countRecoveryCopies(true), 20, 'quota handling must retain all earlier recovery copies');
+		await waitFor(async () => await countRecoveryCopies(true) === 20, 'quota handling must retain all earlier recovery copies');
 	});
 
 	async function fixture(name: string, text: string): Promise<vscode.Uri> {
@@ -610,6 +612,23 @@ async function openLive(uri: vscode.Uri, marker: string): Promise<Frame> {
 	const properties = frame.getByRole('button', { name: 'Expand YAML properties', exact: true });
 	if (await properties.count()) await properties.click();
 	return frame;
+}
+
+/** A CDP receipt is not delivery to Electron's guest renderer. Wait only for
+ * the final real keyup, never for autosave, a host acknowledgment, or idle time. */
+async function typeDeliveredKeys(frame: Frame, text: string, delay: number): Promise<void> {
+	const marker = `MDLP_KEY_DELIVERED_${sequence}_${Date.now()}`;
+	const delivered = frame.page().waitForEvent('console', { predicate: message => message.text() === marker, timeout: 5_000 });
+	await frame.evaluate(({ key, marker }) => {
+		const content = document.querySelector('.cm-content')!;
+		const acknowledge = (event: Event) => {
+			if (!(event instanceof KeyboardEvent) || !event.isTrusted || event.key !== key || event.target !== content) return;
+			content.removeEventListener('keyup', acknowledge);
+			console.log(marker);
+		};
+		content.addEventListener('keyup', acknowledge);
+	}, { key: text.at(-1)!, marker });
+	await Promise.all([frame.page().keyboard.type(text, { delay }), delivered]);
 }
 
 async function findLiveFrame(marker: string): Promise<Frame> {
