@@ -114,8 +114,8 @@ describe('sanitizeCellInput', () => {
 		expect(sanitizeCellInput('a \\| b')).toBe('a \\| b');
 	});
 
-	it.each(['||', 'a|||b', '|a||b|'])('escapes every adjacent pipe in %s', text => {
-		expect(sanitizeCellInput(text)).toBe(text.replace(/\|/g, '\\|'));
+	it.each([['||', '\\|\\|'], ['a|||b', 'a\\|\\|\\|b'], ['|a||b|', '\\|a\\|\\|b\\|']])('escapes every adjacent pipe in %s', (text, expected) => {
+		expect(sanitizeCellInput(text)).toBe(expected);
 	});
 
 	it('escapes pipes after an even backslash run and preserves already escaped runs', () => {

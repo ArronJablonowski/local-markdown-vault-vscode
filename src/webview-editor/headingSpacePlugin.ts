@@ -1,6 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { Prec, type EditorState } from '@codemirror/state';
 import { ensureSyntaxTree } from '@codemirror/language';
+import { scanQuotePrefix } from './markdownPrefix';
 
 const ATX_MARK_RE = /^#{2,6}$/;
 const MAX_CONTEXT_PARSE_MS = 20;
@@ -13,9 +14,9 @@ export const listMarkerSpaceInputHandler = Prec.high(
 		if (text !== ' ' || from !== to || state.readOnly || view.composing || view.compositionStarted
 			|| state.selection.ranges.length !== 1 || !state.selection.main.empty) return false;
 		const line = state.doc.lineAt(from);
-		if (line.to !== from + 1 || state.sliceDoc(from, line.to) !== '*'
-			|| !/^(?:[ \t]*>[ \t]?)*[ \t]*\*$/.test(state.sliceDoc(line.from, from))
-			|| mayBeFrontmatter(state, from)) return false;
+		if (line.to !== from + 1 || state.sliceDoc(from, line.to) !== '*') return false;
+		const prefix = state.sliceDoc(line.from, from);
+		if (prefix.slice(scanQuotePrefix(prefix).indentEnd) !== '*' || mayBeFrontmatter(state, from)) return false;
 		const tree = ensureSyntaxTree(state, from, MAX_CONTEXT_PARSE_MS);
 		if (!tree) return false;
 		for (let node = tree.resolveInner(from, -1); node; node = node.parent!) {

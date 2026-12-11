@@ -1,12 +1,12 @@
 import type { Command } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import type { SyntaxNode } from '@lezer/common';
+import { readListPrefix, scanQuotePrefix } from './markdownPrefix';
 
 // A line containing only blockquote prefixes and/or an empty list marker. The
 // list portion also accepts Obsidian task markers, including custom one-letter
 // task states. Deliberately exclude arbitrary text so Enter never removes note
 // content while trying to leave a rendered section.
-const EMPTY_SECTION_MARKUP = /^(?:[ \t]*>[ \t]*)*(?:[ \t]*(?:[-+*]|\d+[.)])[ \t]*(?:\[[^\]\r\n]\][ \t]*)?)?[ \t]*$/;
 
 export function isEmptySectionContinuation(text: string): boolean {
 	if (text.trim().length === 0) {
@@ -15,7 +15,9 @@ export function isEmptySectionContinuation(text: string): boolean {
 		// normal newline; a single hand-typed space is ordinary document content.
 		return text.length >= 2;
 	}
-	return EMPTY_SECTION_MARKUP.test(text);
+	const prefix = scanQuotePrefix(text);
+	return prefix.quoteEnd > 0 && prefix.indentEnd === text.length
+		|| readListPrefix(text, false)?.textFrom === text.length;
 }
 
 /**

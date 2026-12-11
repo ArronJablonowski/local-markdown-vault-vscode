@@ -68,7 +68,7 @@ import { exitEmptyMarkdownSection } from './sectionEditing';
 import { handleCodeClipboardResult, setCodeClipboardPoster } from './codeClipboard';
 import { renderedSelection } from './renderedSelection';
 import { clipboardShortcuts } from './clipboardShortcuts';
-import { renderedNoteShortcuts } from './renderedNoteShortcuts';
+import { isHistoryShortcut, renderedNoteShortcuts } from './renderedNoteShortcuts';
 import { createCalloutPasteHandler } from './calloutPaste';
 import { whitespaceMarkers } from './whitespaceMarkers';
 import { refreshPreview } from './previewRefresh';
@@ -875,6 +875,14 @@ onHostMessage((message) => {
 // Widget fields do not receive CodeMirror keymaps. Capture Save at the document
 // boundary so their validated draft enters the same ordered host-save path.
 document.addEventListener('keydown', event => {
+	// Some Linux layouts report lowercase z with Shift held. Resolve history
+	// from modifiers before CodeMirror can match its unshifted Undo binding.
+	if (isHistoryShortcut(event) && event.target instanceof Element && event.target.closest('.cm-content')
+		&& !event.target.closest('input, textarea, select, [contenteditable="true"]:not(.cm-content)')) {
+		event.preventDefault(); event.stopPropagation();
+		requestHistory(event.key.toLowerCase() === 'z' && !event.shiftKey ? 'undo' : 'redo');
+		return;
+	}
 	// A noneditable note otherwise inherits the browser's Space-to-page-scroll.
 	// Preserve Space activation on controls and text entry in the Find panel.
 	if (!editingAllowed && event.key === ' ' && !event.metaKey && !event.ctrlKey && !event.altKey

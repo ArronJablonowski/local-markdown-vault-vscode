@@ -36,7 +36,7 @@ for (const themeKind of ['light', 'dark'] as const) for (const editingMode of ['
 		const text = '# Mixed security update\n\n<div><details><summary>Details</summary><p><strong>Bold</strong> and <em>italic</em><br>Second line</p><ul><li>First</li><li>Second</li></ul></details></div>\n\nEnergy $E=mc^2$.\n\n> [!warning]+ Review\n> - [ ] Action\n>     - Subtask\n>\n> | Owner | Status |\n> | --- | --- |\n> | **Alex** | Ready |\n\n```yaml\nowner: Alex\nitems:\n  - one\n  - two\n  - three\n  - four\n  - five\n```\n\n```mermaid\ngraph TD\nA[Start] --> B[End]\n```\n\n```drawio\n' + xml + '\n```\n\nAfter';
 		await mountEditor(page, text, { themeKind, editingMode, mermaidChunk: readFileSync(join(__dirname, '../../dist/mermaid-chunk.js'), 'utf8') });
 		await page.locator('.cm-line', { hasText: 'After' }).click();
-		await expect(page.locator('.mlp-mermaid svg')).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('.mlp-mermaid-canvas > svg.flowchart')).toBeVisible({ timeout: 20_000 });
 		await expect(page.locator('.mlp-drawio-wrap svg')).toBeVisible();
 		await expect(page.locator('.mlp-math math')).toHaveCount(1);
 		await expect(page.locator('.mlp-table td').first()).toHaveText('Alex');

@@ -410,10 +410,43 @@ const widgetSearchShortcut = ViewPlugin.fromClass(class {
 	}
 });
 
+/** Find results should start a new sweep, not a native drag of selected text. */
+const searchPointerSelection = ViewPlugin.fromClass(class {
+	private fromSearch = false;
+	private readonly press = (event: MouseEvent): void => {
+		const target = event.target instanceof Element ? event.target : null;
+		this.fromSearch = event.button === 0 && selectionIsSearchMatch(this.view.state)
+			&& !!target?.closest('.cm-line') && this.view.contentDOM.contains(target)
+			&& !target.closest('button, input, textarea, select, [contenteditable="true"]:not(.cm-content)');
+	};
+	private readonly release = (): void => { this.fromSearch = false; };
+	private readonly drag = (event: DragEvent): void => {
+		if (!this.fromSearch) return;
+		// Linux Chromium otherwise enters drag-and-drop before the selection
+		// gesture finishes, dropping its remaining mousemove/mouseup events.
+		event.preventDefault(); event.stopPropagation();
+	};
+	constructor(private readonly view: EditorView) {
+		view.dom.addEventListener('mousedown', this.press, true);
+		view.dom.addEventListener('dragstart', this.drag, true);
+		view.dom.ownerDocument.addEventListener('mouseup', this.release, true);
+		view.dom.ownerDocument.addEventListener('pointercancel', this.release, true);
+		view.dom.ownerDocument.defaultView?.addEventListener('blur', this.release);
+	}
+	destroy(): void {
+		this.view.dom.removeEventListener('mousedown', this.press, true);
+		this.view.dom.removeEventListener('dragstart', this.drag, true);
+		this.view.dom.ownerDocument.removeEventListener('mouseup', this.release, true);
+		this.view.dom.ownerDocument.removeEventListener('pointercancel', this.release, true);
+		this.view.dom.ownerDocument.defaultView?.removeEventListener('blur', this.release);
+	}
+});
+
 export const searchRevealExtension: Extension = [
 	searchSelectionField,
 	settleSearchParsing,
 	scrollOnPanelClose,
 	replaceToggle,
 	widgetSearchShortcut,
+	searchPointerSelection,
 ];

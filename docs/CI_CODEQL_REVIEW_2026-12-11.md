@@ -1,0 +1,37 @@
+# GitHub CI and CodeQL review — December 11, 2026
+
+## Baseline
+
+Reviewed commit `746d275`. [CI failed](https://github.com/ArronJablonowski/local-markdown-vault-vscode/actions/runs/48830593365) with 108 browser failures across 17 test files. Its supply-chain job passed. [CodeQL completed successfully](https://github.com/ArronJablonowski/local-markdown-vault-vscode/actions/runs/48830593473), but published nine open high-severity findings. A completed analysis job is not a clean findings report.
+
+## Confirmed problems and changes
+
+- **Find selections became native text drags on Ubuntu.** Reproduced on the Ubuntu NOC system in an isolated headless browser. Chromium began `dragstart` inside the existing Find selection, then dropped the remaining sweep events. Selection ended as only the first one or two characters, or scrolling moved the target out of the viewport. A view plugin records Find provenance at mouse-down and cancels native drag-start for that gesture. Regular selections retain native text drag-and-drop. Shift-selection and edge scrolling remain available. No private CodeMirror fields are changed.
+- **Shift+Undo could invoke Undo on lowercase key events.** Linux Chromium reported lowercase `z` with Shift held, which CodeMirror matched against its unshifted binding first. Note history is now resolved from explicit modifiers at the document capture boundary, before that ambiguity. Native input, textarea, select, and embedded editable-field history remain local; composition and alternate chords remain excluded. Handled note history is stopped exactly once and retains the ordered save/history queue and lock enforcement.
+- **Ambiguous quote/list prefix regexes.** Replaced with one linear scanner shared by indentation, line-start navigation, empty-section escape, bullet completion, and rendering. This removes the [backtracking risk identified by CodeQL](https://codeql.github.com/codeql-query-help/javascript/js-redos/) without changing note content. Tests cover nesting, indentation, all list markers, task markers, generated combinations, and long adversarial input.
+- **Two test-only static findings.** Replaced a negative HTML-tag regex assertion with explicit forbidden-tag assertions, and replaced a pipe-escaping expectation derived by a replacement regex with exact expected values. These assertions were not production HTML filtering or escaping; neither finding justified weakening the renderer or disabling a query.
+- **An ambiguous mixed-diagram test selector.** The test matched both Mermaid and draw.io SVGs through a shared diagram wrapper class. It now targets the actual flowchart SVG; both diagram renderers remain covered.
+
+## CodeQL traceability
+
+| Alert | Rule | Original location | Resolution |
+| --- | --- | --- | --- |
+| #5 | `js/redos` | `sectionEditing.ts` | Linear prefix scanner |
+| #8, #11, #12 | `js/redos` | `quotedListIndent.ts` | Linear prefix scanner |
+| #9 | `js/redos` | `livePreviewPlugin.ts` | Linear prefix scanner |
+| #10 | `js/redos` | `listLineStart.ts` | Linear prefix scanner |
+| #14 | `js/redos` | `headingSpacePlugin.ts` | Linear prefix scanner |
+| #6 | `js/incomplete-sanitization` | `tableCellEdit.test.ts` | Exact expected fixtures |
+| #13 | `js/bad-tag-filter` | `tableCellLists.test.ts` | Explicit forbidden-tag assertions |
+
+No findings were dismissed, no rules were disabled, and no tests were skipped to obtain passing results.
+
+## Validation
+
+- Compilation and all 2,451 deterministic unit tests passed.
+- 164 focused macOS browser checks passed.
+- All 140 focused Ubuntu pointer/selection/history checks passed after reproducing the failures before the fix.
+- Six additional browser scenarios verify Find-to-selection handoff, preservation of ordinary dragging, and both modifier/key-case combinations for redo.
+- Full macOS browser and packaged VS Code tests, plus GitHub CI and CodeQL, will be recorded after completion.
+
+Ubuntu work used a separate project directory under the test account's cache. Tests used generated notes and disposable browser profiles; the NOC VS Code installation and user notes were not changed.

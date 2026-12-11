@@ -39,6 +39,7 @@ import {
 	type TableEditModel,
 } from './tableEdit';
 import { t } from '../shared/i18n';
+import { readListPrefix } from './markdownPrefix';
 import { calloutIcon, createCalloutOutlineIcon, parseCalloutHeader } from './callouts';
 import type { RemoteMediaPolicy } from '../shared/messages';
 import { resolveLocalImage } from './localImageClient';
@@ -2466,8 +2467,8 @@ function buildDecorations(view: EditorView): DecorationSet {
 						const itemLine = doc.line(taskLineNumber);
 						// The parser may start a nested item before all of its spaces.
 						// Cover the complete source indent so no literal gap remains.
-						const indentMatch = /^((?:[ \t]*>[ \t]?)*)([ \t]*)(?=[-+*]|\d+[.)])/.exec(itemLine.text);
-						const indentation = indentMatch?.[2];
+						const indentMatch = readListPrefix(itemLine.text, false);
+						const indentation = indentMatch ? itemLine.text.slice(indentMatch.quoteEnd, indentMatch.indentEnd) : undefined;
 						if (indentation) {
 							let columns = 0;
 							for (const char of indentation) columns += char === '\t' ? state.tabSize - columns % state.tabSize : 1;
@@ -2476,7 +2477,7 @@ function buildDecorations(view: EditorView): DecorationSet {
 							if (depth > 0) columns = depth * state.tabSize;
 							// Proportional themes make two literal spaces narrower than a
 							// bullet. Reserve actual character columns for visible nesting.
-							const indentFrom = itemLine.from + indentMatch![1].length;
+							const indentFrom = itemLine.from + indentMatch!.quoteEnd;
 							decorations.push(Decoration.mark({ class: 'mlp-list-indent', attributes: { style: `width: ${columns}ch` } }).range(indentFrom, indentFrom + indentation.length));
 						}
 						// Lines a nested table widget will replace get no line decoration,

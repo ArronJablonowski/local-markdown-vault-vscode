@@ -39,7 +39,7 @@ describe('safe lists in table cells', () => {
 	it('never activates raw resource, navigation, or script tags inside allowed formatting', () => {
 		const result = render('<ul><li><strong><script>alert(1)</script><img src="https://tracker.invalid"><a href="command:evil">Run</a><svg onload="alert(1)"></svg></strong></li></ul>');
 		expect(result).toContain('<strong>');
-		expect(result).not.toMatch(/<(?:script|img|a|svg)(?:\s|>)/);
+		for (const tag of ['script', 'img', 'a', 'svg']) expect(result).not.toContain('<' + tag);
 		expect(result).toContain('&lt;img');
 	});
 	it('counts formatting nodes toward list depth and node budgets', () => {
