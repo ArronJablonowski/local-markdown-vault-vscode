@@ -605,7 +605,11 @@ async function disk(uri: vscode.Uri): Promise<string> {
 async function openLive(uri: vscode.Uri, marker: string): Promise<Frame> {
 	await vscode.commands.executeCommand('vscode.openWith', uri, 'mdLivePreview.editor', { preview: false });
 	await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
-	return findLiveFrame(marker);
+	const frame = await findLiveFrame(marker);
+	// Property-save scenarios must open the now-default collapsed YAML panel.
+	const properties = frame.getByRole('button', { name: 'Expand YAML properties', exact: true });
+	if (await properties.count()) await properties.click();
+	return frame;
 }
 
 async function findLiveFrame(marker: string): Promise<Frame> {

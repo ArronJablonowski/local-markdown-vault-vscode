@@ -42,7 +42,7 @@ export function htmlExceedsParseBudget(source: string): boolean {
 /** Parse only in the sanitizer's inert document; never mount untrusted markup. */
 export function renderSafeHtml(parent: HTMLElement, source: string): void {
 	if (source.length > MAX_HTML_CHARACTERS || htmlExceedsParseBudget(source)) { parent.textContent = source; return; }
-	let fragment: DocumentFragment;
+	let fragment: DocumentFragment | null;
 	try { fragment = DOMPurify.sanitize(source, {
 		ALLOWED_TAGS: TAGS,
 		ALLOWED_ATTR: [],
@@ -52,6 +52,6 @@ export function renderSafeHtml(parent: HTMLElement, source: string): void {
 		RETURN_DOM_FRAGMENT: true,
 	}); } catch { parent.textContent = source; return; }
 	// Bound mounted DOM complexity even for small, deeply nested input.
-	if (!fragment.hasChildNodes() || fragment.querySelectorAll('*').length > 2_000) { parent.textContent = source; return; }
+	if (!fragment || !fragment.hasChildNodes() || fragment.querySelectorAll('*').length > 2_000) { parent.textContent = source; return; }
 	parent.appendChild(fragment);
 }

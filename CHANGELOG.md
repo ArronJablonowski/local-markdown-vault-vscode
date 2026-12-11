@@ -1,5 +1,7 @@
 # Changelog
 
+- Update DOMPurify to 3.5.1 and patched packaging/test dependencies to resolve the reported GitHub dependency alerts and additional current audit findings. Retain inert-text fallback if HTML sanitization returns no fragment; verify mixed HTML, math, Mermaid, draw.io, callout, table, YAML, and list rendering.
+
 - Display ordered-list siblings sequentially after insertions and deletions, retaining original Markdown source. Count numbered list parents when choosing nested bullet shapes, and prevent an extra asterisk when typing a `*` bullet inside a callout.
 
 - Prevent Space and Shift+Space from scrolling locked notes unexpectedly while preserving keyboard activation of controls and search-field input.
