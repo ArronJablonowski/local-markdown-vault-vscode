@@ -11,6 +11,7 @@ Reviewed commit `746d275`. [CI failed](https://github.com/ArronJablonowski/local
 - **Ambiguous quote/list prefix regexes.** Replaced with one linear scanner shared by indentation, line-start navigation, empty-section escape, bullet completion, and rendering. This removes the [backtracking risk identified by CodeQL](https://codeql.github.com/codeql-query-help/javascript/js-redos/) without changing note content. Tests cover nesting, indentation, all list markers, task markers, generated combinations, and long adversarial input.
 - **Two test-only static findings.** Replaced a negative HTML-tag regex assertion with explicit forbidden-tag assertions, and replaced a pipe-escaping expectation derived by a replacement regex with exact expected values. These assertions were not production HTML filtering or escaping; neither finding justified weakening the renderer or disabling a query.
 - **An ambiguous mixed-diagram test selector.** The test matched both Mermaid and draw.io SVGs through a shared diagram wrapper class. It now targets the actual flowchart SVG; both diagram renderers remain covered.
+- **Distant highlighted tasks lost continuation under CPU load.** The expanded Ubuntu run reproduced one remaining failure. Instrumentation confirmed that the 20 ms context parse expired at Enter (22.2 ms elapsed with no returned tree), so normal editing split the highlighted text without its task marker. The highlight command now uses CodeMirror's bounded 100 ms foreground parsing budget. It still refuses Markdown-specific handling if context cannot be confirmed or the caret is in code.
 
 ## CodeQL traceability
 
@@ -32,6 +33,10 @@ No findings were dismissed, no rules were disabled, and no tests were skipped to
 - 164 focused macOS browser checks passed.
 - All 140 focused Ubuntu pointer/selection/history checks passed after reproducing the failures before the fix.
 - Six additional browser scenarios verify Find-to-selection handoff, preservation of ordinary dragging, and both modifier/key-case combinations for redo.
-- Full macOS browser and packaged VS Code tests, plus GitHub CI and CodeQL, will be recorded after completion.
+- The complete macOS browser suite passed all 3,020 tests for the selection/history/scanner fixes. After the final foreground-parse adjustment, all 47 relevant meeting-note, lock, and history scenarios passed again.
+- Expanded Ubuntu testing passed 360 of 361 scenarios and exposed the distant-highlight timing issue. Instrumented repetitions reproduced it three times in 20 runs with the old budget; all 40 repeated cases passed after the fix.
+- The packaged selection/history/scanner build passed all 60 native VS Code checks and all 20 separate save-durability checks. The final timing-adjusted package is rechecked before installation.
+- CodeQL's new analysis closed all nine findings; zero open code-scanning or dependency alerts remained after that analysis.
+- Final Ubuntu workflow execution is tracked in the repository's [CI history](https://github.com/ArronJablonowski/local-markdown-vault-vscode/actions/workflows/ci.yml). Changes are not considered complete until that workflow is checked, beyond the successful CodeQL job.
 
 Ubuntu work used a separate project directory under the test account's cache. Tests used generated notes and disposable browser profiles; the NOC VS Code installation and user notes were not changed.

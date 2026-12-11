@@ -2,6 +2,8 @@
 
 - Fix Ubuntu Find-to-mouse selection handoff and Shift+Undo redo routing. Replace ambiguous quote/list prefix expressions with a shared linear scanner, preserve normal text dragging, and clarify security assertions and diagram test targeting flagged by GitHub checks.
 
+- Preserve task continuation when Enter immediately follows navigation into a distant highlight on slower systems. Use CodeMirror's bounded foreground parse budget while retaining the literal-code and parse-timeout safeguards.
+
 - Update DOMPurify to 3.5.1 and patched packaging/test dependencies to resolve the reported GitHub dependency alerts and additional current audit findings. Retain inert-text fallback if HTML sanitization returns no fragment; verify mixed HTML, math, Mermaid, draw.io, callout, table, YAML, and list rendering.
 
 - Display ordered-list siblings sequentially after insertions and deletions, retaining original Markdown source. Count numbered list parents when choosing nested bullet shapes, and prevent an extra asterisk when typing a `*` bullet inside a callout.

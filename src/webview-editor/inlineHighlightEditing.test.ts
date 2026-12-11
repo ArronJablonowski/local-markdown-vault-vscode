@@ -65,7 +65,7 @@ describe('Enter after inline highlighting', () => {
 		const view = editor(doc, doc.length - 2);
 		vi.mocked(ensureSyntaxTree).mockReturnValueOnce(null);
 		expect(exitInlineHighlightOnEnter(view)).toBe(false);
-		expect(ensureSyntaxTree).toHaveBeenCalledWith(view.state, doc.length - 2, 20);
+		expect(ensureSyntaxTree).toHaveBeenCalledWith(view.state, doc.length - 2, 100);
 		expect(view.state.doc.toString()).toBe(doc);
 		expect(view.state.selection.main.head).toBe(doc.length - 2);
 	});

@@ -7,7 +7,10 @@ import { insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown';
 
 // Match the normal Enter behavior, including immediately leaving an empty list.
 const continueMarkdownMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
-const MAX_CONTEXT_PARSE_MS = 20;
+// Match CodeMirror's bounded foreground parsing budget for a distant caret.
+// A single background-sized slice can expire on slower hosts after End/arrow
+// navigation, leaving Enter to split a highlighted task as plain text.
+const MAX_CONTEXT_PARSE_MS = 100;
 
 function isInsideCode(node: SyntaxNode | null): boolean {
 	for (let current = node; current; current = current.parent) {
