@@ -138,7 +138,9 @@ suite('document editing', () => {
 			assert.strictEqual(await vscode.workspace.applyEdit(second), true);
 			await waitFor(async () => {
 				const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(file));
-				return text.includes('Body first second.');
+				// Disk bytes can become visible before VS Code publishes its save
+				// event and clears the dirty flag. Require the complete save boundary.
+				return text.includes('Body first second.') && saves >= 1 && !document.isDirty;
 			});
 			assert.ok(saves >= 1, 'the edits must reach disk');
 			assert.strictEqual(document.isDirty, false);

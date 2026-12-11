@@ -70,7 +70,7 @@ suite('Installed VSIX clean-profile smoke', () => {
 	suiteSetup(async () => {
 		// Attach before opening the first webview: Linux CDP can otherwise
 		// retain an empty frame for an already-created out-of-process guest.
-		if (process.platform === 'linux' && mode !== 'disabled') await connectToDebugBrowser();
+		if (process.platform === 'linux' && (mode === 'trusted' || mode === 'restricted')) await connectToDebugBrowser();
 	});
 	suiteTeardown(async () => {
 		await debugBrowser?.close();
