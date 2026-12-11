@@ -70,7 +70,7 @@ suite('Installed VSIX clean-profile smoke', () => {
 	suiteSetup(async () => {
 		// Attach before opening the first webview: Linux CDP can otherwise
 		// retain an empty frame for an already-created out-of-process guest.
-		if (mode !== 'disabled') await connectToDebugBrowser();
+		if (process.platform === 'linux' && mode !== 'disabled') await connectToDebugBrowser();
 	});
 	suiteTeardown(async () => {
 		await debugBrowser?.close();
@@ -813,6 +813,9 @@ suite('Installed VSIX clean-profile smoke', () => {
 		await link.click();
 		await waitFor(() => activeTabUri()?.toString() === target.toString(),
 			'the installed VSIX did not navigate its rendered wikilink');
+		// A native tab can exist before its webview has initialized and taken
+		// focus. Finish that navigation before opening another transient input.
+		await connectToLivePreviewFrame('# Packaged Target\n');
 
 		await vscode.commands.executeCommand('mdLivePreview.vault.focus');
 		await visibleWorkbenchRow(page, 'Packaged Target.md').waitFor({ state: 'visible', timeout: 5_000 });
