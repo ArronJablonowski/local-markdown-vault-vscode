@@ -29,6 +29,25 @@ for (const mode of ['editing', 'locked'] as const) for (const target of ['p', 's
 	}
 }
 
+for (const mode of ['editing', 'locked'] as const) for (const [key, action] of [['z', 'undo'], ['Shift+z', 'redo'], ['y', 'redo']]) {
+	test(`HTML focus handoff to the page retains guarded ${key} history in ${mode}`, async ({ page }) => {
+		await mountEditor(page, note, { editingMode: mode });
+		await page.locator('.mlp-safe-html summary').click();
+		await page.evaluate(() => {
+			(document.activeElement as HTMLElement)?.blur();
+			(window as any).__escapedHistory = [];
+			window.addEventListener('keydown', event => {
+				if ((event.metaKey || event.ctrlKey) && ['z', 'y'].includes(event.key.toLowerCase())) (window as any).__escapedHistory.push(event.key);
+			});
+		});
+		expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+		await page.keyboard.press(`${mod}+${key}`);
+		await expect.poll(() => page.evaluate(() => (window as any).__posted.filter((m: any) => ['undo', 'redo'].includes(m.type)).map((m: any) => m.type))).toEqual(mode === 'editing' ? [action] : []);
+		expect(await page.evaluate(() => (window as any).__escapedHistory)).toEqual([]);
+		expect(await page.locator('.cm-content').evaluate((el: any) => el.cmTile.root.view.state.doc.toString())).toBe(note);
+	});
+}
+
 for (const field of ['prose', 'property', 'nested table']) test(`HTML Undo waits for every ${field} edit acknowledgment`, async ({ page }) => {
 	const original = '---\ntitle: Original\n---\n\nProse sentinel\n\n> [!note] Outer\n>\n> > [!warning] Inner\n> >\n> > | Owner | State |\n> > | --- | --- |\n> > | Original | Keep |\n\n<div><p>Evidence</p></div>';
 	await mountEditor(page, original);

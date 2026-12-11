@@ -1,4 +1,4 @@
-import { StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { getSearchQuery, openSearchPanel, searchPanelOpen, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { forceParsing } from '@codemirror/language';
@@ -76,26 +76,53 @@ const settleSearchParsing = EditorView.updateListener.of(update => {
 	forceParsing(update.view, upto, 50);
 });
 
-/**
- * Keeps the selected source visible when the panel closes.
- * The next selection-changing user action clears the search flag normally.
- */
-const scrollOnPanelClose = EditorView.updateListener.of((update) => {
-	if (!update.startState.field(searchSelectionField, false)) return;
-	const wasOpen = searchPanelOpen(update.startState);
-	const isOpen = searchPanelOpen(update.state);
-	if (wasOpen && !isOpen) {
-		// Revealing a search match and then closing the panel can change the
-		// measured heights of thousands of preview blocks. Keep the match in view
-		// after those decorations change instead of retaining an obsolete pixel
-		// scroll offset from before the panel closed.
-		// Do not hide selected syntax during the input-to-editor focus handoff:
-		// Chromium can remap that disappearing DOM selection onto another block.
-		update.view.dispatch({ scrollIntoView: true });
-	}
+// Chromium can report a stale DOM caret after Find returns focus to the
+// editor. Suppress only the observed collapse, briefly, until fresh input.
+const findCloseDeadline = new WeakMap<EditorState, number>();
+const preserveFindCloseSelection = EditorState.transactionFilter.of(tr => {
+	const deadline = findCloseDeadline.get(tr.startState);
+	const match = tr.startState.selection.main;
+	const next = tr.newSelection.main;
+	if (deadline !== undefined && performance.now() < deadline && !tr.docChanged
+		&& !tr.effects.length && tr.annotation(Transaction.userEvent) === 'select'
+		&& tr.startState.selection.ranges.length === 1 && tr.newSelection.ranges.length === 1
+		&& !match.empty && next.empty && next.head === match.from) return [];
+	return tr;
 });
 
+const scrollOnPanelClose = ViewPlugin.fromClass(class {
+	private deadline = 0;
+	private readonly release = () => {
+		this.deadline = 0;
+		findCloseDeadline.delete(this.view.state);
+	};
+	private readonly inputs = ['keydown', 'pointerdown', 'beforeinput', 'compositionstart', 'focusout'] as const;
 
+	constructor(private readonly view: EditorView) {
+		for (const event of this.inputs) view.dom.addEventListener(event, this.release, true);
+	}
+
+	update(update: import('@codemirror/view').ViewUpdate): void {
+		findCloseDeadline.delete(update.startState);
+		if (searchPanelOpen(update.startState) && !searchPanelOpen(update.state)
+			&& selectionIsSearchMatch(update.state) && !update.state.selection.main.empty
+			&& this.view.root.activeElement === this.view.contentDOM) {
+			this.deadline = performance.now() + 150;
+			queueMicrotask(() => {
+				if (this.deadline && this.view.dom.isConnected && this.view.state === update.state)
+					this.view.dispatch({ scrollIntoView: true });
+			});
+		} else if (update.docChanged || update.selectionSet || searchPanelOpen(update.state)) {
+			this.deadline = 0;
+		}
+		if (this.deadline > performance.now()) findCloseDeadline.set(update.state, this.deadline);
+	}
+
+	destroy(): void {
+		this.release();
+		for (const event of this.inputs) this.view.dom.removeEventListener(event, this.release, true);
+	}
+});
 
 export { setSearchSelection, markingSearchSelection, getSearchQuery };
 
@@ -446,6 +473,7 @@ export const searchRevealExtension: Extension = [
 	searchSelectionField,
 	settleSearchParsing,
 	scrollOnPanelClose,
+	preserveFindCloseSelection,
 	replaceToggle,
 	widgetSearchShortcut,
 	searchPointerSelection,

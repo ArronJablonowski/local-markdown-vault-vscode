@@ -1,5 +1,7 @@
 # Changelog
 
+- Preserve distant Find matches when Escape closes the panel during a viewport redraw. Keep guarded Undo/Redo inside the note when a rendered HTML control leaves focus on the page, including locked mode.
+
 - Fix Ubuntu Find-to-mouse selection handoff and Shift+Undo redo routing. Replace ambiguous quote/list prefix expressions with a shared linear scanner, preserve normal text dragging, and clarify security assertions and diagram test targeting flagged by GitHub checks.
 
 - Preserve task continuation when Enter immediately follows navigation into a distant highlight on slower systems. Use CodeMirror's bounded foreground parse budget while retaining the literal-code and parse-timeout safeguards.

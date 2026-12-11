@@ -877,7 +877,9 @@ onHostMessage((message) => {
 document.addEventListener('keydown', event => {
 	// Some Linux layouts report lowercase z with Shift held. Resolve history
 	// from modifiers before CodeMirror can match its unshifted Undo binding.
-	if (isHistoryShortcut(event) && event.target instanceof Element && event.target.closest('.cm-content')
+	// A replaced rendered control may leave focus on the page between gestures.
+	if (view && isHistoryShortcut(event) && event.target instanceof Element
+		&& (event.target.closest('.cm-content') || event.target === document.body || event.target === document.documentElement)
 		&& !event.target.closest('input, textarea, select, [contenteditable="true"]:not(.cm-content)')) {
 		event.preventDefault(); event.stopPropagation();
 		requestHistory(event.key.toLowerCase() === 'z' && !event.shiftKey ? 'undo' : 'redo');
