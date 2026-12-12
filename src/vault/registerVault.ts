@@ -95,14 +95,14 @@ export async function registerVault(
 		},
 	});
 	let suppressRecentTracking = false;
-	const queueActiveNote = (uri = activeFileUri()) => {
-		if (suppressRecentTracking) return;
+	const queueActiveNote = (uri: vscode.Uri | undefined) => {
+		if (suppressRecentTracking || !uri) return;
 		// Capture the note at the event, before earlier history writes finish.
 		const targetIndex = index;
 		recentWrite = recentWrite.catch(() => undefined).then(() =>
 			targetIndex === index ? recordActiveNote(targetIndex, context, uri) : undefined);
 	};
-	queueActiveNote();
+	queueActiveNote(activeFileUri());
 	const indexChanged = new vscode.EventEmitter<void>();
 	let indexListener = index?.onDidChange(() => indexChanged.fire());
 	let indexFailureListener = index?.onDidFail((error) => {
@@ -213,6 +213,9 @@ export async function registerVault(
 			for (let attempt = 0; attempt < 2; attempt++) {
 				await workspaceRefresh.catch(() => undefined);
 				await exclusionRefresh.catch(() => undefined);
+				// Snapshot the active note and wait before building the recent list.
+				queueActiveNote(activeFileUri());
+				await recentWrite.catch(() => undefined);
 				const targetIndex = index;
 				const generation = vaultGeneration;
 				if (!targetIndex) return;
@@ -642,7 +645,7 @@ export async function registerVault(
 				backlinksProvider.setActiveUri(activeFileUri());
 				replaceMoveHistory(provider.service);
 				await updateContext();
-				queueActiveNote();
+				queueActiveNote(activeFileUri());
 				void revealActive();
 			}).catch((error) => {
 				if (generation === vaultGeneration) showIndexWarning(error);
@@ -676,12 +679,14 @@ export async function registerVault(
 		vscode.window.tabGroups.onDidChangeTabs(() => {
 			void revealActive();
 			backlinksProvider.setActiveUri(activeFileUri());
-			queueActiveNote();
+			const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+			if (input instanceof vscode.TabInputCustom) queueActiveNote(input.uri);
 		}),
 		vscode.window.tabGroups.onDidChangeTabGroups(() => {
 			void revealActive();
 			backlinksProvider.setActiveUri(activeFileUri());
-			queueActiveNote();
+			const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+			if (input instanceof vscode.TabInputCustom) queueActiveNote(input.uri);
 		}),
 	);
 	void revealActive();

@@ -76,6 +76,63 @@ suite('Installed VSIX clean-profile smoke', () => {
 		await debugBrowser?.close();
 		debugBrowser = undefined;
 	});
+	(mode === 'trusted' ? test : test.skip)('keeps large Find matches editable and records rapidly switched notes', async () => {
+		const root = vscode.workspace.workspaceFolders?.[0]?.uri; assert.ok(root);
+		const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+		const query = 'Local Find selection sentinel';
+		const names = ['QA Switch Alpha', 'QA Switch Beta', 'QA Switch Gamma'];
+		const notes = names.map(name => vscode.Uri.joinPath(root, name + '.md'));
+		const original = '# ' + names[0] + '\n\n' + '> [!NOTE] Review\n> - [ ] Keep **meeting details**.\n\n| Key | Value |\n| --- | --- |\n| A | B |\n\n'.repeat(650) + query + '\n\nSurviving prose.\n';
+		for (let i = 0; i < notes.length; i++) await vscode.workspace.fs.writeFile(notes[i], Buffer.from(i === 0 ? original : '# ' + names[i] + '\n'));
+		await vscode.commands.executeCommand('vscode.openWith', notes[0], 'mdLivePreview.editor');
+		const frame = await connectToLivePreviewFrame('# ' + names[0]);
+		const page = frame.page();
+		const editor = frame.locator('.cm-content');
+		const selected = () => editor.evaluate((el: any) => {
+			const state = el.cmTile.root.view.state;
+			return state.sliceDoc(state.selection.main.from, state.selection.main.to);
+		});
+		const find = async () => {
+			await editor.focus();
+			await page.keyboard.press(mod + '+f');
+			const input = frame.locator('.cm-search input[name="search"]');
+			await input.fill(query);
+			await input.press('Enter');
+			await input.press('Escape');
+			await waitFor(async () => await selected() === query, 'Find lost the match after Escape');
+		};
+		await find();
+		await page.keyboard.press('ArrowRight');
+		assert.strictEqual(await selected(), '');
+		await page.keyboard.press('Shift+ArrowLeft');
+		assert.strictEqual(await selected(), 'l');
+		await find();
+		const line = frame.locator('.cm-line').filter({ hasText: /^Local Find selection sentinel$/ });
+		const box = await line.boundingBox(); assert.ok(box);
+		await page.mouse.move(box.x + 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + 80, box.y + box.height / 2, { steps: 8 });
+		await page.mouse.up();
+		assert.ok(query.startsWith(await selected()) && (await selected()).length > 1 && (await selected()) !== query, 'mouse did not select a fresh portion of the match');
+		await find();
+		await page.keyboard.type('Revised finding', { delay: 15 });
+		await waitFor(async () => Buffer.from(await vscode.workspace.fs.readFile(notes[0])).toString() === original.replace(query, 'Revised finding'), 'typing did not replace the match and save exactly');
+		const initialPicker = await openQuickSwitcher(page);
+		await initialPicker.locator('.quick-input-box input').fill('QA Switch');
+		for (const name of names) await initialPicker.locator('.monaco-list-row').filter({ hasText: name }).waitFor({ state: 'visible' });
+		await page.keyboard.press('Escape');
+		await initialPicker.waitFor({ state: 'hidden' });
+		const documents = await Promise.all(notes.map(note => vscode.workspace.openTextDocument(note)));
+		for (const index of [1, 0, 2]) await vscode.window.showTextDocument(documents[index], { preview: false });
+		const picker = await openQuickSwitcher(page);
+		const rows = picker.locator('.monaco-list-row');
+		await waitFor(async () => {
+			const recent = (await rows.evaluateAll(elements => elements.map(el => ({ text: el.textContent ?? '', top: el.getBoundingClientRect().top })).sort((a, b) => a.top - b.top).map(row => row.text))).filter(row => names.some(name => row.includes(name)));
+			return recent.length === 3 && [2, 0, 1].every((index, position) => recent[position].includes(names[index]));
+		}, 'Quick Switcher did not show the three recently switched notes in order');
+		await page.keyboard.press('Escape');
+	});
+
 	for (const ending of ['LF', 'CRLF']) for (const edited of [false, true]) vsixOnly(`recovers a large Markdown document after preview renderer reload, edited=${edited}, ${ending}`, async () => {
 		const root = vscode.workspace.workspaceFolders?.[0]?.uri; assert.ok(root);
 		const uri = vscode.Uri.joinPath(root, 'Large renderer reload QA.md');
