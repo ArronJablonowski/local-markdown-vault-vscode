@@ -95,9 +95,12 @@ export async function registerVault(
 		},
 	});
 	let suppressRecentTracking = false;
-	const queueActiveNote = () => {
+	const queueActiveNote = (uri = activeFileUri()) => {
 		if (suppressRecentTracking) return;
-		recentWrite = recentWrite.catch(() => undefined).then(() => recordActiveNote(index, context));
+		// Capture the note at the event, before earlier history writes finish.
+		const targetIndex = index;
+		recentWrite = recentWrite.catch(() => undefined).then(() =>
+			targetIndex === index ? recordActiveNote(targetIndex, context, uri) : undefined);
 	};
 	queueActiveNote();
 	const indexChanged = new vscode.EventEmitter<void>();
@@ -665,10 +668,10 @@ export async function registerVault(
 				});
 			}
 		}),
-		vscode.window.onDidChangeActiveTextEditor(() => {
+		vscode.window.onDidChangeActiveTextEditor((editor) => {
 			void revealActive();
 			backlinksProvider.setActiveUri(activeFileUri());
-			queueActiveNote();
+			queueActiveNote(editor?.document.uri);
 		}),
 		vscode.window.tabGroups.onDidChangeTabs(() => {
 			void revealActive();
@@ -1034,9 +1037,8 @@ async function pruneRecent(index: VaultIndex, context: vscode.ExtensionContext):
 	}
 }
 
-async function recordActiveNote(index: VaultIndex | undefined, context: vscode.ExtensionContext): Promise<void> {
+async function recordActiveNote(index: VaultIndex | undefined, context: vscode.ExtensionContext, uri: vscode.Uri | undefined): Promise<void> {
 	if (!index) return;
-	const uri = activeFileUri();
 	const path = uri && index.vault.relativePath(uri);
 	if (path && index.get(path) && /\.(?:md|markdown)$/i.test(path)) await rememberRecent(index, path, context);
 }

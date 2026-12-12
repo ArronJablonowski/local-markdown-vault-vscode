@@ -292,15 +292,25 @@ suite('local knowledge navigation', () => {
 		assert.strictEqual(editor.document.isDirty, true, 'indexing unexpectedly saved the note');
 	});
 
-	test('records notes opened through the ordinary text editor as recent', async () => {
+	test('records ordinary text-editor notes during a quick switch', async () => {
 		const folder = await makeFixture();
 		const note = vscode.Uri.joinPath(folder, 'Ordinary Recent.md');
 		const relative = relativePath(note);
 		await vscode.workspace.fs.writeFile(note, bytes('# Ordinary recent note\n'));
 		await waitFor(() => api.getVaultIndexRecords().some((record) => record.path === relative));
 
-		await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(note));
-		await waitFor(() => api.getVaultRecentPaths()[0] === relative);
+		const next = vscode.Uri.joinPath(folder, 'Next Recent.md');
+		const nextRelative = relativePath(next);
+		await vscode.workspace.fs.writeFile(next, bytes('# Next recent note\n'));
+		await waitFor(() => api.getVaultIndexRecords().some((record) => record.path === nextRelative));
+		const firstDocument = await vscode.workspace.openTextDocument(note);
+		const nextDocument = await vscode.workspace.openTextDocument(next);
+		await vscode.window.showTextDocument(firstDocument);
+		await vscode.window.showTextDocument(nextDocument);
+		await waitFor(() => {
+			const recent = api.getVaultRecentPaths();
+			return recent[0] === nextRelative && recent.includes(relative);
+		});
 	});
 
 	test('prunes excluded notes from the index and recent-note history', async () => {
