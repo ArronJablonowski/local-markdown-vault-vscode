@@ -24,7 +24,7 @@ describe('XLSX workbook projection', () => {
 	it('opens only the requested worksheet and allows switching away from invalid sheet data', async () => {
 		const bytes = await changedWorksheet('sheet2.xml', '<not-a-sheet/>');
 		await expect(readXlsx(bytes, 0)).resolves.toHaveProperty('table.columns', 3);
-		await expect(readXlsx(bytes, 1)).rejects.toThrow();
+		await expect(readXlsx(bytes, 1)).rejects.toMatchObject({ names: ['Overview & totals', 'Details'] });
 	});
 
 	it.each([

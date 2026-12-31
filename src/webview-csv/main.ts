@@ -149,20 +149,23 @@ if (sheet && copy) {
 window.addEventListener('message', event => {
 	const message = event.data;
 	if (!message || typeof message !== 'object') return;
-	if (sheet && message.type === 'sheet' && Array.isArray(message.names) && message.names.length <= 100
-		&& message.names.every((name: unknown) => typeof name === 'string' && name.length <= 31)
-		&& Number.isInteger(message.index) && message.index >= 0 && message.index < message.names.length
-		&& Number.isInteger(message.table?.columns) && message.table.columns >= 0 && message.table.columns <= CSV_LIMITS.columns
-		&& Array.isArray(message.table?.rows) && message.table.rows.length <= CSV_LIMITS.rows
-		&& message.table.rows.length * message.table.columns <= CSV_LIMITS.cells
-		&& message.table.rows.every((row: unknown) => Array.isArray(row) && row.length <= message.table.columns
-			&& row.every(cell => typeof cell === 'string' && cell.length <= CSV_LIMITS.field))) {
-		const options = message.names.map((name: string) => new Option(name));
-		sheet.replaceChildren(...options);
+	if (sheet && (message.type === 'sheet' || message.type === 'sheets') && Array.isArray(message.names)
+		&& message.names.length <= 100 && message.names.every((name: unknown) => typeof name === 'string' && name.length <= 31)
+		&& Number.isInteger(message.index) && message.index >= 0 && message.index < message.names.length) {
+		if (message.type === 'sheet' && (
+			!Number.isInteger(message.table?.columns) || message.table.columns < 0 || message.table.columns > CSV_LIMITS.columns
+			|| !Array.isArray(message.table?.rows) || message.table.rows.length > CSV_LIMITS.rows
+			|| message.table.rows.length * message.table.columns > CSV_LIMITS.cells
+			|| !message.table.rows.every((row: unknown) => Array.isArray(row) && row.length <= message.table.columns
+				&& row.every(cell => typeof cell === 'string' && cell.length <= CSV_LIMITS.field))
+		)) return;
+		sheet.replaceChildren(...message.names.map((name: string) => new Option(name)));
 		sheet.selectedIndex = message.index;
 		sheet.disabled = false;
-		data = message.table; page = 0; column = -1; descending = false;
-		render();
+		if (message.type === 'sheet') {
+			data = message.table; page = 0; column = -1; descending = false;
+			render();
+		}
 	} else if (sheet && message.type === 'copyResult' && typeof message.ok === 'boolean') {
 		status.textContent = message.ok ? 'Cells copied.' : 'Could not copy cells.';
 	} else if (!sheet && message.type === 'csv' && typeof message.text === 'string' && message.text.length <= CSV_LIMITS.characters) { hostError = undefined; source = message.text; load(); }

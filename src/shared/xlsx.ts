@@ -129,6 +129,13 @@ function parseSheet(xml: string, strings: string[]): CsvResult {
 	return { rows, columns };
 }
 
+/** Metadata remains usable when an individual worksheet cannot be displayed. */
+export class XlsxWorksheetError extends Error {
+	constructor(readonly names: string[]) {
+		super('Invalid or oversized worksheet.');
+	}
+}
+
 /** Opens only workbook metadata, shared strings, and the requested visible sheet. */
 export async function readXlsx(bytes: Buffer, sheetIndex: number): Promise<{ names: string[]; table: CsvResult }> {
 	if (bytes.length > XLSX_BYTES || !Number.isInteger(sheetIndex) || sheetIndex < 0 || sheetIndex >= XLSX_SHEETS) throw invalid();
@@ -172,9 +179,14 @@ export async function readXlsx(bytes: Buffer, sheetIndex: number): Promise<{ nam
 		});
 		const selected = sheets[sheetIndex];
 		if (!selected) throw new Error('The workbook has no supported visible worksheet at this position.');
-		const shared = [...links.values()].find(rel => rel.type.endsWith('/sharedStrings'));
-		const strings = shared ? sharedStrings(await read(resolvePart(workbook, shared.target))) : [];
-		return { names: sheets.map(sheet => sheet.name), table: parseSheet(await read(selected.part), strings) };
+		const names = sheets.map(sheet => sheet.name);
+		try {
+			const shared = [...links.values()].find(rel => rel.type.endsWith('/sharedStrings'));
+			const strings = shared ? sharedStrings(await read(resolvePart(workbook, shared.target))) : [];
+			return { names, table: parseSheet(await read(selected.part), strings) };
+		} catch {
+			throw new XlsxWorksheetError(names);
+		}
 	} finally {
 		archive.close();
 	}

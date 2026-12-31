@@ -5,7 +5,7 @@ import { readBoundedFile } from '../vault/readBoundedFile';
 import { createCspNonce } from '../shared/cspNonce';
 import { escapeAttribute } from '../shared/i18n';
 import { XLSX_VIEW_BODY } from '../shared/csvView';
-import { readXlsx, XLSX_BYTES, XLSX_SHEETS } from '../shared/xlsx';
+import { readXlsx, XLSX_BYTES, XLSX_SHEETS, XlsxWorksheetError } from '../shared/xlsx';
 
 export class XlsxTableProvider implements vscode.CustomReadonlyEditorProvider {
 	static readonly viewType = 'mdLivePreview.xlsx';
@@ -52,7 +52,8 @@ export class XlsxTableProvider implements vscode.CustomReadonlyEditorProvider {
 				if (disposed) return;
 				const result = await readXlsx(bytes, index);
 				post({ type: 'sheet', index, ...result });
-			} catch {
+			} catch (error) {
+				if (error instanceof XlsxWorksheetError) post({ type: 'sheets', index, names: error.names });
 				post({ type: 'error', message: 'Unable to display this worksheet. Check that the workbook is valid and within the viewer limits.' });
 			} finally {
 				this.loadingCount--;

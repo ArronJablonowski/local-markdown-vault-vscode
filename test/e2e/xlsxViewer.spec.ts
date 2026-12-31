@@ -45,6 +45,15 @@ test('XLSX displays only the selected worksheet, sorts, and copies visible cells
 	await sheet.selectOption({ label: 'Details' });
 	expect((await messages()).at(-1)).toEqual({ type: 'sheet', index: 1 });
 	await expect(page.locator('#rows tr')).toHaveCount(0);
+	await page.evaluate(() => {
+		window.dispatchEvent(new MessageEvent('message', { data: { type: 'sheets', index: 1, names: ['Overview & totals', 'Details'] } }));
+		window.dispatchEvent(new MessageEvent('message', { data: { type: 'error', message: 'Worksheet is too large.' } }));
+	});
+	await expect(page.getByRole('status')).toHaveText('Worksheet is too large.');
+	await expect(sheet).toBeEnabled();
+	await sheet.selectOption({ label: 'Overview & totals' });
+	await publish(0);
+	await sheet.selectOption({ label: 'Details' });
 	await publish(1);
 	await expect(page.locator('#rows')).toContainText('Second only');
 	await expect(page.locator('#head th[aria-sort="ascending"]')).toHaveCount(0);
