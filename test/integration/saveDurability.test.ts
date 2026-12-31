@@ -145,8 +145,12 @@ suite('native Markdown save durability', () => {
 				}, round);
 				const suffix = 'The final characters must survive a closing tab.';
 				await typeDeliveredKeys(frame, suffix, 1);
-				// No renderer query, save, or delay between the last key and close.
-				await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+				// Drive the next user key through the same webview as the typing.
+				// A direct host command can overtake the webview's pending IPC.
+				await frame.page().keyboard.press(process.platform === 'darwin' ? 'Meta+w' : 'Control+w');
+				await waitFor(() => !vscode.window.tabGroups.all.some(group => group.tabs.some(tab =>
+					tab.input instanceof vscode.TabInputCustom && tab.input.uri.toString() === note.toString())),
+				'The close shortcut did not close the edited note.');
 				await assertSaved(note, 'Close probe: ' + suffix, `close before waiting for save, round ${round}`);
 				const reopened = await openLive(note, suffix);
 				assert.ok((await reopened.locator('.cm-content').textContent())?.includes(suffix));
