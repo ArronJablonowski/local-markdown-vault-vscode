@@ -62,9 +62,10 @@ lists visible worksheets in workbook order and opens the first one by default.
 
 - Select a column header to sort the current sheet. Select it again to reverse
   the order, or use **Reset sort** to restore the original row order.
-- Drag across cells and select **Copy cells** to copy tab-separated values from
-  the current page. You can also tab to the grid, use the arrow keys to move
-  between cells, and press **Command+C** or **Ctrl+C** to copy the focused cell.
+- Drag across cells and select **Copy cells** to copy a rectangular range as
+  tab-separated values from the current page. You can also tab to the grid,
+  move with the arrow keys, and hold **Shift** with the arrow keys to extend
+  the selection. Press **Command+C** or **Ctrl+C** to copy it.
 - Formula cells show the last result saved in the workbook. An unsaved result
   appears blank. Excel-specific number formats, charts, and merged-cell layouts
   are outside the viewer's scope.

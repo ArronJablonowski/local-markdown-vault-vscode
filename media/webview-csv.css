@@ -16,3 +16,5 @@ thead button { width: 100%; text-align: left; white-space: pre-wrap; }
 tbody th, thead th:first-child { min-width: 45px; position: sticky; left: 0; background: var(--vscode-editorWidget-background, #333); }
 thead th:first-child { z-index: 3; }
 tbody tr:nth-child(even) td { background: var(--vscode-list-hoverBackground, #80808016); }
+tbody tr td.mlp-sheet-selected { background: var(--vscode-list-activeSelectionBackground, #264f78); color: var(--vscode-list-activeSelectionForeground, #fff); }
+td[tabindex] { user-select: none; }

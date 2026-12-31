@@ -7,6 +7,8 @@ import { escapeAttribute } from '../shared/i18n';
 import { XLSX_VIEW_BODY } from '../shared/csvView';
 import { readXlsx, XLSX_BYTES, XLSX_SHEETS, XlsxWorksheetError } from '../shared/xlsx';
 
+interface SheetRequest { index: number; requestId: number }
+
 export class XlsxTableProvider implements vscode.CustomReadonlyEditorProvider {
 	static readonly viewType = 'mdLivePreview.xlsx';
 	private loadingCount = 0;
@@ -22,17 +24,18 @@ export class XlsxTableProvider implements vscode.CustomReadonlyEditorProvider {
 		const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist');
 		const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
 		webview.options = { enableScripts: true, localResourceRoots: [dist, media] };
-		let loading = false, pending: number | undefined, disposed = false, copying = false;
-		const load = async (index: number): Promise<void> => {
+		let loading = false, pending: SheetRequest | undefined, disposed = false, copying = false;
+		const load = async (request: SheetRequest): Promise<void> => {
+			const { index, requestId } = request;
 			if (disposed) return;
-			if (loading) { pending = index; return; }
-			const post = (message: object) => { if (!disposed) void webview.postMessage(message); };
+			if (loading) { pending = request; return; }
+			const post = (message: object) => { if (!disposed && !pending) void webview.postMessage({ ...message, index, requestId }); };
 			if (document.uri.scheme !== 'file' || document.uri.authority) {
-				post({ type: 'error', message: 'Excel Workbook supports local files only.' });
+				post({ type: 'sheetError', message: 'Excel Workbook supports local files only.' });
 				return;
 			}
 			if (this.loadingCount >= 2) {
-				post({ type: 'error', message: 'Other workbooks are loading. Reopen this workbook to try again.' });
+				post({ type: 'sheetError', message: 'Other workbooks are loading. Reopen this workbook to try again.' });
 				return;
 			}
 			loading = true;
@@ -51,10 +54,13 @@ export class XlsxTableProvider implements vscode.CustomReadonlyEditorProvider {
 				} finally { await file.close(); }
 				if (disposed) return;
 				const result = await readXlsx(bytes, index);
-				post({ type: 'sheet', index, ...result });
+				post({ type: 'sheet', ...result });
 			} catch (error) {
-				if (error instanceof XlsxWorksheetError) post({ type: 'sheets', index, names: error.names });
-				post({ type: 'error', message: 'Unable to display this worksheet. Check that the workbook is valid and within the viewer limits.' });
+				post({
+					type: 'sheetError',
+					names: error instanceof XlsxWorksheetError ? error.names : undefined,
+					message: 'Unable to display this worksheet. Check that the workbook is valid and within the viewer limits.',
+				});
 			} finally {
 				this.loadingCount--;
 				loading = false;
@@ -65,9 +71,10 @@ export class XlsxTableProvider implements vscode.CustomReadonlyEditorProvider {
 		};
 		const messages = webview.onDidReceiveMessage((message: unknown) => {
 			if (!message || typeof message !== 'object' || Array.isArray(message)) return;
-			const { type, index, text } = message as Record<string, unknown>;
-			if (type === 'sheet' && Object.keys(message).length === 2 &&
-				typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < XLSX_SHEETS) void load(index);
+			const { type, index, requestId, text } = message as Record<string, unknown>;
+			if (type === 'sheet' && Object.keys(message).length === 3 &&
+				typeof requestId === 'number' && Number.isSafeInteger(requestId) && requestId > 0 &&
+				typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < XLSX_SHEETS) void load({ index, requestId });
 			if (type === 'copy' && Object.keys(message).length === 2 && typeof text === 'string' &&
 				text.length > 0 && text.length <= 1024 * 1024 && !copying) {
 				copying = true;
