@@ -47,6 +47,7 @@ describe('host security boundaries', () => {
 			.map((file) => relative(ROOT, file).replace(/\\/g, '/'))
 			.sort();
 		expect(nativePromiseFsUsers).toEqual([
+			'src/editor/XlsxTableProvider.ts',
 			'src/editor/canonicalContainment.ts',
 			'src/editor/shikiHost.ts',
 			'src/vault/VaultService.ts',
@@ -61,6 +62,7 @@ describe('host security boundaries', () => {
 			.map((file) => relative(ROOT, file).replace(/\\/g, '/'))
 			.sort();
 		expect(nativeFsUsers).toEqual([
+			'src/editor/XlsxTableProvider.ts',
 			'src/vault/LinkRewriteService.ts',
 			'src/vault/VaultService.ts',
 			'src/vault/defaultVaultFilesystem.ts',

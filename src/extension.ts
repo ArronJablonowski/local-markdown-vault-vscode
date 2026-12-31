@@ -1,3 +1,4 @@
+import { XlsxTableProvider } from './editor/XlsxTableProvider';
 import * as vscode from 'vscode';
 import { MarkdownLivePreviewProvider } from './editor/MarkdownLivePreviewProvider';
 import { CsvTableProvider } from './editor/CsvTableProvider';
@@ -105,6 +106,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
 	context.subscriptions.push(vscode.window.registerCustomEditorProvider(CsvTableProvider.viewType, new CsvTableProvider(context), {
 		supportsMultipleEditorsPerDocument: true,
 	}));
+	context.subscriptions.push(vscode.window.registerCustomEditorProvider(XlsxTableProvider.viewType, new XlsxTableProvider(context)));
 	// Apply the selected editor before exposing Vault commands. Index/style
 	// initialization can take time, and Quick Open otherwise races this setting.
 	try { await syncDefaultEditorAssociation(); }

@@ -54,7 +54,26 @@ default, right-click its tab and choose **Reopen Editor With… > CSV Table**.
 The viewer accepts up to 5,242,880 characters, 50,000 records, 200 columns,
 250,000 rectangular cells, and 65,536 characters per field. Invalid quoting or
 oversized input produces an error instead of showing a misleading partial table.
-This feature does not open Excel `.xlsx` workbooks or provide spreadsheet formulas.
+### Excel workbook viewer
+
+Open a local `.xlsx` file from the vault or VS Code Explorer. If another editor
+opens it, choose **Reopen Editor With… > Excel Workbook**. The **Sheet** selector
+lists visible worksheets in workbook order and opens the first one by default.
+
+- Select a column header to sort the current sheet. Select it again to reverse
+  the order, or use **Reset sort** to restore the original row order.
+- Drag across cells and select **Copy cells** to copy tab-separated values from
+  the current page. You can also tab to the grid, use the arrow keys to move
+  between cells, and press **Command+C** or **Ctrl+C** to copy the focused cell.
+- Formula cells show the last result saved in the workbook. An unsaved result
+  appears blank. Excel-specific number formats, charts, and merged-cell layouts
+  are outside the viewer's scope.
+- The viewer opens files read-only and offline. It does not request external
+  data, recalculate formulas, or write changes back to the workbook.
+- Limits are 12 MiB per workbook, 100 visible worksheets, and 50,000 rows,
+  200 columns, or 250,000 grid cells per viewed sheet. XML and copied selections
+  also have size limits. Use Excel or another spreadsheet app for larger
+  workbooks and for editing.
 
 ### Document Vault
 

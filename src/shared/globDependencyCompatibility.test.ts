@@ -27,14 +27,14 @@ describe('patched development glob dependencies', () => {
 			const expected = ['notes/alpha.md', 'notes/beta.MD', 'notes/nested/gamma.md'];
 			expect(glob.globSync('**/*.{md,MD}', options).sort()).toEqual(expected);
 			expect((await glob.glob('**/*.{md,MD}', options)).sort()).toEqual(expected);
-			const streamed: string[] = [];
-			for await (const name of glob.globStream('**/*.{md,MD}', options)) streamed.push(name);
-			expect(streamed.sort()).toEqual(expected);
+			const iterated: string[] = [];
+			for await (const name of glob.globIterate('**/*.{md,MD}', options)) iterated.push(name);
+			expect(iterated.sort()).toEqual(expected);
 			expect(matcher.minimatch('notes/nested/gamma.md', '**/*.{md,MD}')).toBe(true);
 			expect(matcher.minimatch('notes/.hidden.md', '**/*.md')).toBe(false);
 			expect(matcher.minimatch('notes/beta.MD', '**/*.md', { nocase: true })).toBe(true);
 		});
-		for (const stream of [false, true]) it(`${mode}: ${stream ? 'stream' : 'async'} abort stops directory reads`, async () => {
+		for (const iterate of [false, true]) it(`${mode}: ${iterate ? 'iterator' : 'async'} abort stops directory reads`, async () => {
 			const controller = new AbortController();
 			let reads = 0;
 			const readdir = (path: fs.PathLike, options: any, callback: any) => {
@@ -45,7 +45,7 @@ describe('patched development glob dependencies', () => {
 				});
 			};
 			const options = { cwd: fixture, signal: controller.signal, fs: { ...fs, readdir } };
-			const operation = stream ? (async () => { for await (const _ of glob.globStream('**/*', options)) { /* Drain until cancellation. */ } })()
+			const operation = iterate ? (async () => { for await (const _ of glob.globIterate('**/*', options)) { /* Drain until cancellation. */ } })()
 				: glob.glob('**/*', options);
 			await expect(operation).rejects.toThrow('synthetic stop');
 			await new Promise(resolve => setTimeout(resolve, 20));

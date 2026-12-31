@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { isAbsolute, relative, join } from 'node:path';
@@ -131,6 +132,45 @@ suite('Installed VSIX clean-profile smoke', () => {
 			return recent.length === 3 && [2, 0, 1].every((index, position) => recent[position].includes(names[index]));
 		}, 'Quick Switcher did not show the three recently switched notes in order');
 		await page.keyboard.press('Escape');
+	});
+
+	vsixOnly('opens and switches sheets in the packaged offline XLSX viewer', async () => {
+		const root = vscode.workspace.workspaceFolders?.[0]?.uri; assert.ok(root);
+		const uri = vscode.Uri.joinPath(root, 'Workbook QA.XLSX');
+		const bytes = await readFile(join(__dirname, '../../test/fixtures/viewer-workbook.xlsx'));
+		await vscode.workspace.fs.writeFile(uri, bytes);
+		try {
+			await vscode.commands.executeCommand('vscode.openWith', uri, 'mdLivePreview.xlsx');
+			const browser = await connectToDebugBrowser();
+			let frame: Frame | undefined;
+			await waitFor(async () => {
+				for (const page of browser.contexts().flatMap(context => context.pages())) for (const candidate of page.frames()) {
+					if (candidate.isDetached()) continue;
+					try {
+						if (await candidate.locator('#sheet option').count() === 2) { frame = candidate; return true; }
+					} catch (error) { if (!candidate.isDetached()) throw error; }
+				}
+				return false;
+			}, 'packaged XLSX workbook did not show its visible worksheets');
+			assert.ok(frame);
+			await frame.getByRole('button', { name: 'C', exact: true }).click();
+			assert.match(await frame.locator('#rows tr').first().innerText(), /Alpha/);
+			const before = await vscode.env.clipboard.readText();
+			await frame.locator('#rows tr').first().locator('td').last().focus();
+			try {
+				await frame.getByRole('button', { name: 'Copy cells' }).click();
+				await waitFor(async () => await frame!.getByRole('status').textContent() === 'Cells copied.', 'copy did not complete');
+				assert.strictEqual(await vscode.env.clipboard.readText(), '2');
+			} finally {
+				if (await vscode.env.clipboard.readText() === '2') await vscode.env.clipboard.writeText(before);
+			}
+			await frame.getByLabel('Sheet', { exact: true }).selectOption({ label: 'Details' });
+			await waitFor(async () => await frame!.locator('#rows').textContent() === '1Second only', 'second sheet did not render');
+			assert.deepStrictEqual(Buffer.from(await vscode.workspace.fs.readFile(uri)), bytes);
+		} finally {
+			await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+			await vscode.workspace.fs.delete(uri, { useTrash: false });
+		}
 	});
 
 	for (const ending of ['LF', 'CRLF']) for (const edited of [false, true]) vsixOnly(`recovers a large Markdown document after preview renderer reload, edited=${edited}, ${ending}`, async () => {
