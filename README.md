@@ -61,7 +61,8 @@ opens it, choose **Reopen Editor With… > Excel Workbook**. The **Sheet** selec
 lists visible worksheets in workbook order and opens the first one by default.
 
 - Select a column header to sort the current sheet. Select it again to reverse
-  the order, or use **Reset sort** to restore the original row order.
+  the order, or use **Reset sort** to restore the original row order. Numbers
+  sort by value, numeric-looking text stays text, and blank cells stay last.
 - Drag across cells and select **Copy cells** to copy a rectangular range as
   tab-separated values from the current page. You can also tab to the grid,
   move with the arrow keys, and hold **Shift** with the arrow keys to extend

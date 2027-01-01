@@ -12,8 +12,8 @@ test('XLSX displays only the selected worksheet, sorts, and copies visible cells
 	window.acquireVsCodeApi = () => ({ postMessage: message => window.messages.push(message), getState: () => null });
 	</script></body></html>`);
 	await page.addScriptTag({ content: script });
-	const tables = [{ rows: [['<img src=x>', '', '10'], ['Alpha 🙂', 'Ready', '2']], columns: 3 },
-		{ rows: [['Second only']], columns: 1 }];
+	const tables = [{ rows: [['<img src=x>', '', '10'], ['Alpha 🙂', 'Ready', '2']], columns: 3, cellKinds: ['t n', 'ttn'] },
+		{ rows: [['Second only']], columns: 1, cellKinds: ['t'] }];
 	const publish = async (index: number, requestId: number) => {
 		await page.evaluate(message => window.dispatchEvent(new MessageEvent('message', { data: message })),
 			{ type: 'sheet', index, requestId, names: ['Overview & totals', 'Details'], table: tables[index] });

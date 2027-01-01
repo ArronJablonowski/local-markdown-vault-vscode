@@ -1,3 +1,4 @@
+import { sortedXlsxRows } from '../shared/xlsxSort';
 import { bindWorkbookSelection } from './workbookSelection';
 import { CSV_LIMITS, parseCsv, sortedCsvRows, csvColumnLabel, type CsvResult } from '../shared/csv';
 
@@ -18,6 +19,7 @@ const next = element<HTMLButtonElement>('next');
 const PAGE_SIZE = 100;
 let source = '', data: CsvResult = { rows: [], columns: 0 }, page = 0, column = -1, descending = false;
 let requestedSheet = 0, requestId = 0;
+let cellKinds: string[] = [];
 const clearSelection = copy ? bindWorkbookSelection(
 	body as HTMLTableSectionElement, copy,
 	text => host.postMessage({ type: 'copy', text }),
@@ -37,7 +39,10 @@ if (saved && typeof saved === 'object') {
 /** Build only the current page, and assign all imported strings as text. */
 function render(): void {
 	const rows = hasHeaders() ? data.rows.slice(1) : data.rows;
-	const order = column < 0 ? rows.map((_, index) => index) : sortedCsvRows(rows, column, descending);
+	let order: number[];
+	if (column < 0) order = rows.map((_, index) => index);
+	else if (sheet) order = sortedXlsxRows({ ...data, cellKinds }, column, descending);
+	else order = sortedCsvRows(rows, column, descending);
 	const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
 	page = Math.min(page, pages - 1);
 	const headerRow = document.createElement('tr');
@@ -89,7 +94,7 @@ function load(): void {
 }
 function showError(message: string): void {
 	clearSelection?.();
-	data = { rows: [], columns: 0 }; head.replaceChildren(); body.replaceChildren();
+	data = { rows: [], columns: 0 }; cellKinds = []; head.replaceChildren(); body.replaceChildren();
 	status.textContent = message; element('page').textContent = ''; previous.disabled = true; next.disabled = true;
 	if (sheet) reset.disabled = true;
 }
@@ -130,9 +135,14 @@ window.addEventListener('message', event => {
 		if (!Number.isInteger(message.table?.columns) || message.table.columns < 0 || message.table.columns > CSV_LIMITS.columns
 			|| !Array.isArray(message.table?.rows) || message.table.rows.length > CSV_LIMITS.rows
 			|| message.table.rows.length * message.table.columns > CSV_LIMITS.cells
-			|| !message.table.rows.every((row: unknown) => Array.isArray(row) && row.length <= message.table.columns
-				&& row.every(cell => typeof cell === 'string' && cell.length <= CSV_LIMITS.field))) return;
-		data = message.table; page = 0; column = -1; descending = false;
+			|| !Array.isArray(message.table.cellKinds) || message.table.cellKinds.length !== message.table.rows.length
+			|| !message.table.rows.every((row: unknown, index: number) => {
+				const kinds: unknown = message.table.cellKinds[index];
+				return Array.isArray(row) && row.length <= message.table.columns && typeof kinds === 'string'
+					&& kinds.length === row.length && /^[nbet ]*$/.test(kinds)
+					&& row.every(cell => typeof cell === 'string' && cell.length <= CSV_LIMITS.field);
+			})) return;
+		data = message.table; cellKinds = message.table.cellKinds; page = 0; column = -1; descending = false;
 		render();
 	} else if (sheet && data.columns > 0 && message.type === 'copyResult' && typeof message.ok === 'boolean') {
 		status.textContent = message.ok ? 'Cells copied.' : 'Could not copy cells.';

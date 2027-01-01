@@ -1,7 +1,8 @@
 import type { Readable } from 'node:stream';
 import { posix } from 'node:path';
 import { SaxesParser } from 'saxes';
-import { CSV_LIMITS, type CsvResult } from './csv';
+import { CSV_LIMITS } from './csv';
+import type { XlsxTable } from './xlsxSort';
 
 interface ZipEntry { fileName: string; uncompressedSize: number }
 interface ZipFile {
@@ -59,37 +60,57 @@ function relationships(xml: string): Map<string, Relationship> {
 	return result;
 }
 
+/** OOXML protects a literal escape with _x005F_. One pass preserves it. */
+function decodeWorkbookText(text: string): string {
+	return text.replace(/_x([0-9a-fA-F]{4})_/g, (_, digits: string) => String.fromCharCode(parseInt(digits, 16)));
+}
+
+function isSharedText(path: string): boolean {
+	return path === 'sst/si/t' || path === 'sst/si/r/t';
+}
+
 function sharedStrings(xml: string): string[] {
 	const strings: string[] = [];
-	let value = '';
+	let value = '', run = '';
 	parseXml(xml, (_, path) => {
-		if (path.join('/') === 'sst/si') value = '';
+		const key = path.join('/');
+		if (key === 'sst/si') value = '';
+		if (isSharedText(key)) run = '';
 	}, path => {
-		if (path.join('/') === 'sst/si') {
+		const key = path.join('/');
+		if (isSharedText(key)) value += decodeWorkbookText(run);
+		if (key === 'sst/si') {
 			if (strings.length >= CSV_LIMITS.cells) throw invalid();
 			strings.push(value);
 		}
 	}, (text, path) => {
-		const key = path.join('/');
-		if (key === 'sst/si/t' || key === 'sst/si/r/t') {
-			value += text;
-			if (value.length > CSV_LIMITS.field) throw invalid();
+		if (isSharedText(path.join('/'))) {
+			run += text;
+			if (value.length + run.length > CSV_LIMITS.field) throw invalid();
 		}
 	});
 	return strings;
 }
 
-function parseSheet(xml: string, strings: string[]): CsvResult {
+function isInlineText(path: string): boolean {
+	return path === 'worksheet/sheetData/row/c/is/t' || path === 'worksheet/sheetData/row/c/is/r/t';
+}
+
+function parseSheet(xml: string, strings: string[]): XlsxTable {
+	const cellKinds: string[] = [];
 	const rows: string[][] = [];
 	let row = 0, column = 0, columns = 0, chars = 0;
-	let type = '', value = '';
+	let type = '', value = '', run = '';
 	parseXml(xml, ({ attributes: a }, path) => {
 		const key = path.join('/');
 		if (path.length === 1 && key !== 'worksheet') throw invalid();
 		if (key === 'worksheet/sheetData/row') {
 			row = a.r === undefined ? row + 1 : Number(a.r);
 			if (!Number.isInteger(row) || row <= rows.length || row > CSV_LIMITS.rows) throw invalid();
-			while (rows.length < row) rows.push([]);
+			while (rows.length < row) {
+				rows.push([]);
+				cellKinds.push('');
+			}
 			if (rows.length * columns > CSV_LIMITS.cells) throw invalid();
 			column = 0;
 		} else if (key === 'worksheet/sheetData/row/c') {
@@ -104,29 +125,40 @@ function parseSheet(xml: string, strings: string[]): CsvResult {
 			if (columns > CSV_LIMITS.columns || rows.length * columns > CSV_LIMITS.cells) throw invalid();
 			type = a.t ?? '';
 			value = '';
-		}
+		} else if (type === 'inlineStr' && isInlineText(key)) run = '';
 	}, path => {
-		if (path.join('/') !== 'worksheet/sheetData/row/c') return;
+		const key = path.join('/');
+		if (type === 'inlineStr' && isInlineText(key)) value += decodeWorkbookText(run);
+		if (key !== 'worksheet/sheetData/row/c') return;
 		if (type === 's' && value !== '') {
 			const index = Number(value);
 			if (!Number.isInteger(index) || index < 0 || index >= strings.length) throw invalid();
 			value = strings[index];
-		}
-		if (type === 'b' && (value === '1' || value === '0')) value = value === '1' ? 'TRUE' : 'FALSE';
+		} else if (type === 'str') value = decodeWorkbookText(value);
+		let kind = 't';
+		if (value === '') kind = ' ';
+		else if ((!type || type === 'n') && value.trim() && Number.isFinite(Number(value))) kind = 'n';
+		else if (type === 'b' && (value === '1' || value === '0')) {
+			kind = 'b';
+			value = value === '1' ? 'TRUE' : 'FALSE';
+		} else if (type === 'e') kind = 'e';
 		chars += value.length;
 		if (chars > CSV_LIMITS.characters) throw invalid();
 		const cells = rows[row - 1];
+		cellKinds[row - 1] += ' '.repeat(column - 1 - cells.length) + kind;
 		while (cells.length < column - 1) cells.push('');
 		cells.push(value);
 	}, (text, path) => {
 		const key = path.join('/');
-		if (key === 'worksheet/sheetData/row/c/v' ||
-			(type === 'inlineStr' && (key === 'worksheet/sheetData/row/c/is/t' || key === 'worksheet/sheetData/row/c/is/r/t'))) {
+		if (type === 'inlineStr' && isInlineText(key)) {
+			run += text;
+			if (value.length + run.length > CSV_LIMITS.field) throw invalid();
+		} else if (key === 'worksheet/sheetData/row/c/v') {
 			value += text;
 			if (value.length > CSV_LIMITS.field) throw invalid();
 		}
 	});
-	return { rows, columns };
+	return { rows, columns, cellKinds };
 }
 
 /** Metadata remains usable when an individual worksheet cannot be displayed. */
@@ -137,7 +169,7 @@ export class XlsxWorksheetError extends Error {
 }
 
 /** Opens only workbook metadata, shared strings, and the requested visible sheet. */
-export async function readXlsx(bytes: Buffer, sheetIndex: number): Promise<{ names: string[]; table: CsvResult }> {
+export async function readXlsx(bytes: Buffer, sheetIndex: number): Promise<{ names: string[]; table: XlsxTable }> {
 	if (bytes.length > XLSX_BYTES || !Number.isInteger(sheetIndex) || sheetIndex < 0 || sheetIndex >= XLSX_SHEETS) throw invalid();
 	const archive = await zip.fromBufferPromise(bytes, { autoClose: false, strictFileNames: true, validateEntrySizes: true });
 	try {
